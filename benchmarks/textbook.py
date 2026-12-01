@@ -14,6 +14,7 @@ from claims import Finding, check  # noqa: E402
 from detect import apply_types, detect_columns  # noqa: E402
 from finding import suggest_for_finding  # noqa: E402
 from rules import suggest  # noqa: E402
+from fit import linear_fit  # noqa: E402
 
 DATA = ROOT / "data"
 rows = []
@@ -57,14 +58,19 @@ x1 = sl[sl.group == 1].sort_values("ID").extra.to_numpy()
 x2 = sl[sl.group == 2].sort_values("ID").extra.to_numpy()
 pt = stats.ttest_rel(x2, x1)
 ci = pt.confidence_interval()
+# v2: the student says each patient took both drugs, so the tool runs a paired check
+d = sl.copy()
+d["group"] = d["group"].astype(str)
+rp = check(d, Finding("extra", "group", "2", "1", "higher", design="paired", id_col="ID"))
 record("sleep (Student 1908)", "Paired t-test (same 10 patients took both drugs)",
        "drug 2 gives more extra sleep than drug 1",
-       f"{r['status']}: gap {r['gap']:+.2f}, 95% CI [{r['low']:.2f}, {r['high']:.2f}]",
+       f"as separate groups: {r['status']}, 95% CI [{r['low']:.2f}, {r['high']:.2f}]. "
+       f"With 'same subjects' (v2): {rp['status']}, 95% CI [{rp['low']:.2f}, {rp['high']:.2f}]",
        f"paired t p = {pt.pvalue:.4f}, 95% CI [{ci.low:.2f}, {ci.high:.2f}]",
-       "no" if r["status"] != "supported" else "yes",
-       "wrong design: treats paired data as separate groups",
-       "Real failure. The data support the claim, but the tool says it can't tell, because it ignores that each patient appears twice. "
-       "Fix: ask about study design (like Tea) and use a paired check and a paired figure.")
+       "yes (v2)" if rp["status"] == "supported" else "no",
+       "full once the student picks 'same subjects'; the app suggests it because each ID appears in both groups",
+       "v1 failed: it treated paired data as separate groups. v2 asks how the data was collected (like Tea's study "
+       "design) and spots the shared ID column; the paired interval matches the documented analysis exactly.")
 
 # 3. toothgrowth: coplot of len vs dose given supplement (two factors)
 tg = load("tooth_growth_vitamin_c")
@@ -73,14 +79,16 @@ by_dose = []
 for dose, g in tg.groupby("dose"):
     t = stats.ttest_ind(g[g.supp == "OJ"].len, g[g.supp == "VC"].len, equal_var=False)
     by_dose.append(f"dose {dose:g}: p = {t.pvalue:.3f}")
+rf = check(tg, Finding("len", "supp", "OJ", "VC", "higher", design="factor", factor_col="dose"))
 record("ToothGrowth (Crampton 1947)", "Conditioning plot: length vs dose, split by supplement",
        "OJ gives longer teeth than VC",
-       f"{r['status']}: gap {r['gap']:+.2f}, 95% CI [{r['low']:.2f}, {r['high']:.2f}]",
+       f"ignoring dose: {r['status']}, 95% CI [{r['low']:.2f}, {r['high']:.2f}]. With 'something else might affect "
+       f"the result' = dose (v2): {rf['status']}; " + "; ".join(f"dose {p['level']}: {p['data_says']}" for p in rf["levels"]),
        "Welch OJ vs VC within each dose: " + "; ".join(by_dose),
-       "misleading",
-       "partial: can't hold dose fixed",
-       "Ignoring dose, the tool says it can't tell. Within doses 0.5 and 1, OJ is clearly higher; at dose 2 they're equal. "
-       "The real finding needs a third column (dose), which the tool doesn't support yet.")
+       "yes (v2)" if [p["data_says"] for p in rf["levels"]] == ["higher", "higher", "unclear"] else "no",
+       "full for this claim once the student picks dose; the app suggests it (dose explains 70% of the variation)",
+       "v1 was misleading: ignoring dose it said 'can't tell'. v2 checks within each dose, draws one panel per dose, "
+       "and says the pooled comparison hides the difference. A full two-way analysis (interaction test) is still out of scope.")
 
 # 4. chickwts: boxplot + one-way anova over 6 feeds
 ck = load("chick_weights_by_feed")
@@ -112,13 +120,18 @@ cr = load("car_stopping_distance_1920s")
 det = {c["name"]: c for c in detect_columns(cr)}
 res = suggest([det["speed"], det["dist"]], "relationship")
 rr = stats.pearsonr(cr.speed, cr.dist)
+lf = linear_fit(cr.speed, cr.dist)
+reg = stats.linregress(cr.speed, cr.dist)
 record("cars (Ezekiel 1930)", "Scatter plot with a smooth curve, then regression",
        "faster cars need longer to stop (relationship)",
-       "figure: " + ", ".join(s["label"] for s in res["suggested"]) + "; no claim check for relationships",
-       f"Pearson r = {rr.statistic:.2f}, p = {rr.pvalue:.2g}",
-       "figure yes; claim not checked",
-       "partial: figure only",
-       "The figure matches the documentation's first plot. The tool can't yet check 'X increases with Y' or draw a trend curve; that's the next finding type to add.")
+       "figure: " + ", ".join(s["label"] for s in res["suggested"]) +
+       f" with fitted line (v2): dist = {lf['intercept']:.2f} + {lf['slope']:.3f} x speed; r = {lf['r']:.2f}, "
+       f"95% interval [{lf['r_low']:.2f}, {lf['r_high']:.2f}]: {lf['says']}",
+       f"Pearson r = {rr.statistic:.2f}, p = {rr.pvalue:.2g}; regression slope {reg.slope:.3f}",
+       "yes (v2)" if lf["says"] == "increases" and abs(lf["slope"] - reg.slope) < 1e-9 else "no",
+       "partial: straight line only (the documentation also draws a smooth curve)",
+       "v2 adds a fitted line, its equation, and r with a 95% interval, and warns when the dots curve. "
+       "It still doesn't let students state a relationship finding up front the way they can for comparisons.")
 
 # write results
 out = ROOT / "docs" / "evaluation_results.md"

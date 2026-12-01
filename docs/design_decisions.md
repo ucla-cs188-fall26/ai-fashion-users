@@ -68,3 +68,48 @@
 - **Decision:** benchmark the tool on six R datasets whose documentation runs a known analysis (`benchmarks/textbook.py`, `docs/evaluation.md`).
 - **Alternative rejected:** demoing only on our synthetic GPA data.
 - **Why:** Tea was validated against textbook tutorials. Our first run found two real gaps (paired data and a second factor) that now set the priorities for the final.
+
+## 15. Read real lab files, and say what we changed
+- **Decision:** accept Excel (.xlsx) and LibreOffice (.ods) files as well as CSV, with a sheet picker. Before showing columns, find the real table: skip title rows, leave out side notes and settings, stack runs that repeat the same header (adding a `table` column named after each run's title), stack trials laid out side by side (adding a `group` column), turn spreadsheet errors (#VALUE!, #N/A) into empty cells, and read numbers stored as text. Every change is listed under the preview, and the student can type the header row if we guessed wrong.
+- **Alternative rejected:** asking students to clean their data into one CSV first.
+- **Why:** we tried v1 on real lab workbooks (shared with us informally; not included in this repo) and it failed at step 1: every measurement came out as a category, with no warning. Real lab sheets put several tables, notes and formulas on one sheet. Tea also requires one long-format table (tidy data), so tidying is the step students can't skip; doing it visibly, instead of silently, keeps them in control.
+
+## 16. Ask how the data was collected (study design)
+- **Decision:** after the student states a finding, ask: different subjects in each group, the same subjects measured in both groups, or something else that might affect the result. Same subjects: pick the ID column, check the average within-subject difference (paired t), and draw each subject's two values joined by a line, plus a difference plot. Something else: pick the variable, run the check within each of its levels, draw one panel per level, and compare with the pooled result (naming Simpson's paradox when the pooled result reverses).
+- **Alternative rejected:** always treating groups as independent (v1).
+- **Why:** our benchmark's worst result was a wrong answer: on the sleep study, v1 said "can't tell" when the paired analysis clearly supports the claim. ToothGrowth was misleading because the real finding depends on dose. Tea asks for the study design and a participant key column before it picks a test; PLanet shows why within- versus between-subjects matters. We ask in plain words and keep the decision with the student.
+
+## 17. Suggest the design, don't assume it
+- **Decision:** the app hints when the data suggests a design: an ID column whose values appear once in each group ("same subjects?"), or another variable whose levels both groups appear in and that explains at least 25% of the variation ("might it affect your comparison?"). Columns that just repeat measured values (a refractive index of 1.340) are not suggested.
+- **Alternative rejected:** switching the design automatically.
+- **Why:** the data can't tell whether the same IDs mean the same subjects; the student knows how the experiment was run. Our first version of the hint suggested a measurement derived from the outcome on a real lab workbook; requiring the variable to be crossed with the groups fixed it.
+
+## 18. One line per run, never an average across runs
+- **Decision:** for trends and relationships, the student can draw a separate line or color per value of another column. When several rows share each time value and one column tells them apart, we pick it by default and say why.
+- **Alternative rejected:** averaging rows that share an x value (v1's only option).
+- **Why:** on a real lab workbook, v1 averaged several different runs into one zigzag line, a figure that looked confident and meant nothing.
+
+## 19. Warn about impossible values and time-ordered readings
+- **Decision:** flag values that break a column's own units (percentages outside 0-100, fractions outside 0-1, negative masses or lengths), skipping names about changes or errors, and let the student leave them out. When a comparison has a time column, say that readings taken one after another aren't independent and offer a slider to keep only the steady part.
+- **Alternative rejected:** silently dropping odd values, or saying nothing.
+- **Why:** real lab files had percentages above 100 (for example a dilution factor applied twice) and negative concentrations, and v1 drew them without comment. Comparisons of two runs used start-up readings as if they were independent samples. We can't fix the experiment, but we can stop the figure from hiding the problem.
+
+## 20. A fitted line for relationships, with a curvature check
+- **Decision:** scatter plots report r with a 95% interval and the fitted line's equation, and draw the line. When a quadratic fits much better (removes half the leftover error), we warn that the dots curve and offer the curve instead.
+- **Alternative rejected:** a scatter plot with no numbers (v1).
+- **Why:** a calibration curve's whole purpose is its equation. Calibration data in lab courses often curves, so a straight line isn't enough. The cars benchmark also needed a relationship check.
+
+## 21. Some columns are numbers or groups depending on the question
+- **Decision:** a numeric column with 10 or fewer distinct values (doses, 10/20/.../90 wt%) defaults to a category for comparisons but to a number for relationships and trends, with a note saying so.
+- **Alternative rejected:** one detected type for every question.
+- **Why:** the calibration's wt% column (9 values) was read as groups, so "relationship" found nothing to draw. The student could fix it by hand, but only if they knew to.
+
+## 22. One sheet can hold several kinds of tables
+- **Decision:** split each sheet into its tables (a header row after a blank row or a title line starts a new one), group the ones that share their columns and first column (one per run or trial), and let the student pick which kind to work with. Summary rows (averages, fitted results, their errors) are left out and listed; labels merged down over several rows are copied into each row; repeated column sets under one header are stacked with a 'set' column.
+- **Alternative rejected:** one table per sheet, starting at the first header (decision 15's version).
+- **Why:** a second real lab workbook put two different kinds of tables on the same sheet, three trials each, with merged labels and an AVERAGE row. Our first version shifted rows, mixed the two kinds, and read the activation energy as a data point.
+
+## 23. A fitted line per group, with the slope's interval
+- **Decision:** when a relationship is split by another column, fit one line per group and show each slope with its 95% interval (t with n − 2 degrees of freedom, the same as Excel's LINEST and TINV), plus a note that 4 points per line leave a wide interval.
+- **Alternative rejected:** a single line through all groups.
+- **Why:** an Arrhenius analysis is one line per condition, and the result students report is the slope and its uncertainty. On simulated Arrhenius data the per-group slopes and intervals match Excel's LINEST and TINV exactly.

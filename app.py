@@ -219,7 +219,7 @@ def redirect_goal(goal, selected):
         to, why = "relationship", (f"A spread is about one measurement at a time. To see how {nums[0]} and {nums[1]} are spread "
                                    f"together, a relationship figure shows both; to see one on its own, pick just that column.")
     if to:
-        st.info(why + " Here are figures for that question instead.")
+        st.info(why + " So we're treating your question as that.")
         return to
     return goal
 
@@ -288,9 +288,9 @@ DESIGN_LABELS = {
 
 
 def step_finding(typed, cat, num, source):
-    st.subheader("State your finding (optional)")
-    st.caption("Pick the two groups your finding is about. Not sure which is higher? Leave it as "
-               "\"not sure\" and the data will tell you.")
+    st.subheader("What do you think your data shows? (optional)")
+    st.caption("Pick two groups and we'll check it against your data, then build the figure around it. Not sure "
+               "which is higher? Leave it as \"not sure\" and the data will tell you. Or skip this and browse charts.")
     groups = sorted(typed[cat].dropna().astype(str).unique())
     left, mid, right = st.columns([2, 2, 2])
     a = left.selectbox("Group", [None] + groups, key=f"find_a_{source}", placeholder="Choose a group",
@@ -359,7 +359,7 @@ def steady_state_filter(typed, finding, source):
 
 
 def step_finding_results(typed, finding, source):
-    st.header("4. Your finding and figure")
+    st.header("4. What your data says, and a figure for it")
     typed = steady_state_filter(typed, finding, source)
     try:
         result = check(typed, finding)
@@ -409,7 +409,7 @@ def step_finding_results(typed, finding, source):
     n_groups = typed[finding.group_col].nunique()
     plan = suggest_for_finding(result, n_groups)
     labels = [s["label"] for s in plan["suggested"]]
-    choice = st.radio("Figures that show this finding", labels, horizontal=True,
+    choice = st.radio("Figures for this comparison", labels, horizontal=True,
                       key=f"find_fig_{source}_{finding.a}_{finding.b}")
     chosen = plan["suggested"][labels.index(choice)]
     show_others = finding.design == "independent" and n_groups > 2 and st.checkbox(f"Also show the other {n_groups - 2} groups (in gray)",
@@ -589,7 +589,7 @@ def main():
     st.title("Figure Helper")
     st.write("Tell us about your data and the finding you want to show. We'll check it against your data, "
              "suggest figures that fit, explain why, and explain why the others don't.")
-    st.caption("Your data is processed by the app host, with no external AI service.")
+    st.caption("Your data stays on the computer running this app. Nothing is sent to ChatGPT or any other AI service.")
 
     st.header("1. Your data")
     df, source = step_data()

@@ -35,7 +35,7 @@ The app opens at http://localhost:8501.
 *Persona: an undergrad writing up a class survey who wants to show that chemistry majors have lower GPAs than english majors.*
 1. pick `grades_by_major.csv` from the example dropdown
 2. under "What do you want to show?" choose **Compare groups**, then pick the columns `major` and `gpa`
-3. under **State your finding**, pick `chemistry`, `has a lower average gpa than`, `english`
+3. under **What do you think your data shows?**, pick `chemistry`, `has a lower average gpa than`, `english`
 4. leave **How was this data collected?** on *Different subjects in each group*
 5. the data supports the finding (gap -0.40, 95% CI -0.60 to -0.19). The figure shows every value plus each group's average and 95% interval, both groups highlighted, with the finding as the title and a suggested caption
 6. open "How we checked this", "Where these rules come from", and "Why some other charts do not fit", then click **Download this figure as PNG**
@@ -94,4 +94,4 @@ pytest
 | `benchmarks/` | textbook benchmark (see `docs/evaluation.md`) |
 | `docs/design_decisions.md` | design decisions log |
 
-Your data is processed by the app host, with no external AI service. A local run processes it on your computer; a hosted run processes it on that server.
+Your data stays on the computer running the app: nothing is sent to ChatGPT or any other AI service. (If the app is hosted on a server, the data goes to that server.)

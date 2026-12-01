@@ -28,6 +28,13 @@ def sentence(text):
     return text[:1].upper() + text[1:] if text else text
 
 
+def wrap(text, width=55):
+    # long titles and subtitles wrap onto several lines instead of being cut off with "..."
+    import textwrap
+    lines = textwrap.wrap(str(text), width) if text else [""]
+    return lines if len(lines) > 1 else (lines[0] if lines else "")
+
+
 def _vtype(df: pd.DataFrame, col: str) -> str:
     # altair encoding type from the (already type-converted) column
     s = df[col]
@@ -76,9 +83,11 @@ def _configure(chart):
 
 def _style(chart: alt.Chart, title) -> alt.Chart:
     if isinstance(title, alt.TitleParams):
-        title.text = sentence(title.text)
+        title.text = wrap(sentence(title.text))
+        if isinstance(title.subtitle, str):
+            title.subtitle = wrap(title.subtitle, 75)
     elif isinstance(title, str):
-        title = sentence(title)
+        title = wrap(sentence(title))
     return _configure(chart.properties(width=WIDTH, height=HEIGHT, title=title, background="#ffffff"))
 
 
@@ -264,6 +273,7 @@ def render_finding(df: pd.DataFrame, result: dict, figure: str, show_others: boo
     summary = group_intervals(df, f.group_col, f.measure, groups)
     role = lambda g: g if g in (a, b) else "other groups"
     summary["role"] = summary[f.group_col].map(role)
+    summary["label"] = summary["mean"].map(lambda v: f"{v:.2f}")  # same rounding as the verdict text
     order = list(summary[f.group_col])
     measure_label = f"average {nice(f.measure)}"
     color = alt.Color("role:N", title=None, legend=None,
@@ -280,7 +290,7 @@ def render_finding(df: pd.DataFrame, result: dict, figure: str, show_others: boo
         bars = base.mark_bar(width={"band": 0.6}).encode(
             x=x, y=alt.Y("mean:Q", title=measure_label, scale=alt.Scale(zero=True)), color=color, tooltip=tip)
         labels = base.transform_filter(highlighted).mark_text(dy=-8, color=INK, fontSize=FONT).encode(
-            x=x, y="mean:Q", text=alt.Text("mean:Q", format=".2f"))
+            x=x, y="mean:Q", text="label:N")
         chart = bars + labels if len(order) <= 4 else bars
         subtitle = f"Bars show the {measure_label}."
     elif figure == "dot_ci":
@@ -302,15 +312,15 @@ def render_finding(df: pd.DataFrame, result: dict, figure: str, show_others: boo
             x=x, y=y, color=color, tooltip=tip))
         if len(order) <= 4:  # with many groups, value labels collide with neighbors; tooltips carry them
             layers.append(base.transform_filter(highlighted).mark_text(dx=34, color=INK, fontSize=FONT, align="left").encode(
-                x=x, y="mean:Q", text=alt.Text("mean:Q", format=".2f")))
+                x=x, y="mean:Q", text="label:N"))
         chart = alt.layer(*layers)
         subtitle = ("Small dots: each value. Large dots: averages. Lines: 95% confidence intervals."
                     if show_points else "Dots: averages. Lines: 95% confidence intervals.")
     else:
         raise ValueError(f"don't know how to draw finding figure: {figure}")
 
-    title = alt.TitleParams(result["message"], subtitle=subtitle)
-    width = max(300, min(WIDTH, 120 * len(order)))
+    title = alt.TitleParams(wrap(result["message"], 45), subtitle=wrap(subtitle, 60))
+    width = max(420, min(WIDTH, 120 * len(order)))
     return _configure(chart.properties(width=width, height=HEIGHT, title=title, background="#ffffff"))
 
 
@@ -364,7 +374,7 @@ def _render_paired(result: dict, figure: str) -> alt.Chart:
         width = WIDTH
     else:
         raise ValueError(f"don't know how to draw paired figure: {figure}")
-    title = alt.TitleParams(sentence(result["message"]), subtitle=subtitle)
+    title = alt.TitleParams(wrap(result["message"], 45), subtitle=wrap(subtitle, 60))
     return _configure(chart.properties(width=width, height=HEIGHT, title=title, background="#ffffff"))
 
 
@@ -410,7 +420,7 @@ def _render_factor(df: pd.DataFrame, result: dict, show_points: bool) -> alt.Cha
                                   subtitleFontSize=FONT - 1, anchor="middle")))
     chart = alt.hconcat(*panels, spacing=12).resolve_scale(y="shared")
     marks = ("Small dots: each value. " if show_points else "") + "Large dots: averages. Lines: 95% confidence intervals."
-    title = alt.TitleParams(sentence(result["message"]), subtitle=marks, anchor="start")
+    title = alt.TitleParams(wrap(result["message"], 60), subtitle=wrap(marks, 80), anchor="start")
     return _configure(chart.properties(title=title, background="#ffffff"))
 
 

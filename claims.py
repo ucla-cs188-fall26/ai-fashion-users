@@ -148,10 +148,28 @@ def check(df: pd.DataFrame, f: Finding) -> dict:
         "d": d, "size": size_label(d),
         "data_says": data_says, "status": status,
         "small_n": min(len(xa), len(xb)) < SMALL_N,
-        "headline": _headline(f, status, data_says),
+        "headline": _plain_headline(f, status, data_says, float(xa.mean()), float(xb.mean()), len(xa), len(xb)),
         "message": message(f, data_says, gap),
         "detail": _detail(f, gap, low, high, d, len(xa), len(xb)),
     }
+
+
+def _plain_headline(f, status, data_says, ma, mb, na, nb) -> str:
+    # say what the data shows in plain numbers first, then whether it's enough to back the claim
+    claimed = f"{f.a} has a {f.direction} average {f.measure} than {f.b}" if f.direction else None
+    gap = ma - mb
+    seen = (f"In your data, {f.a}'s average {f.measure} ({ma:.2f}) is {abs(gap):.2f} "
+            f"{'higher' if gap >= 0 else 'lower'} than {f.b}'s ({mb:.2f}).")
+    if status == "unclear":
+        verdict = (f" With {na} and {nb} values, a gap that small could easily be zero or even go the other way, "
+                   f"so your data can't tell them apart yet")
+        return seen + verdict + (f" and doesn't support \"{claimed}\"." if claimed else ".")
+    if status == "supported":
+        return f"Your data supports this: {claimed}. " + seen + " That gap is clear enough that it's unlikely to be chance."
+    if status == "contradicted":
+        return (f"Your data shows the opposite: {f.a} has a {data_says} average {f.measure} than {f.b}, not "
+                f"{f.direction}. " + seen)
+    return seen + " That gap is clear enough that it's unlikely to be chance."
 
 
 def message(f: Finding, data_says: str, gap: float, context: Optional[str] = None) -> str:

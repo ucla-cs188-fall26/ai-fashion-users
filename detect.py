@@ -1,4 +1,5 @@
 # column type detection: categorical, numeric, or date
+import re
 import warnings
 
 import pandas as pd
@@ -67,6 +68,9 @@ def detect_columns(df: pd.DataFrame) -> list[dict]:
         s = df[col]
         if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s) and s.notna().any():
             info["min"] = float(s.min())
+            # a few distinct numbers (doses 0.5/1/2, 10/20/.../90 wt%) can be groups or a measurement;
+            # the app picks the default from the question (see app.step_columns)
+            info["numeric_codes"] = info["type"] == "categorical"
         out.append(info)
     return out
 
@@ -86,3 +90,33 @@ def apply_types(df: pd.DataFrame, columns: list[dict]) -> pd.DataFrame:
             else:
                 out[name] = out[name].astype(str).where(out[name].notna())
     return out
+
+
+# values that can't be right, judged from the column name. we never drop them silently: the app
+# shows them and the student decides. names about changes or errors (growth %, % error) are skipped
+# because those can be negative or above 100.
+_PERCENT = re.compile(r"%|percent|\bpct\b|_pct|pct_", re.I)
+_FRACTION = re.compile(r"fraction|proportion|\bfrac\b", re.I)
+_NONNEG = re.compile(r"\((mm|cm|m|km|g|kg|mg|ug|µg|ml|l|s|sec|secs|min|mins|h|hr|hrs)\)|weight|mass|height|length|"
+                     r"\bcount\b|\bage\b|concentration|_cm\b|_kg\b|_mm\b|_g\b", re.I)
+_SIGNED = re.compile(r"change|growth|diff|delta|error|increase|decrease|return|gain|loss|residual|offset", re.I)
+
+
+def impossible_values(s: pd.Series, name: str):
+    # returns {"mask", "n", "rule", "examples"} when some values break the column's own units, else None
+    if _SIGNED.search(name):
+        return None
+    x = pd.to_numeric(s, errors="coerce")
+    if _PERCENT.search(name):
+        bad, rule = (x < 0) | (x > 100), "a percentage has to be between 0 and 100"
+    elif _FRACTION.search(name):
+        bad, rule = (x < 0) | (x > 1), "a fraction has to be between 0 and 1"
+    elif _NONNEG.search(name):
+        bad, rule = x < 0, "this kind of measurement can't be negative"
+    else:
+        return None
+    bad = bad.fillna(False)
+    if not bad.any():
+        return None
+    examples = ", ".join(f"{v:g}" for v in x[bad].head(3))
+    return {"mask": bad, "n": int(bad.sum()), "rule": rule, "examples": examples}

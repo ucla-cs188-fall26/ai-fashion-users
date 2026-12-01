@@ -9,6 +9,9 @@ import vl_convert as vlc
 # - color only with a purpose; everything else gray (rougier et al. 2014, rule 6)
 # - light, recessive gridlines and axes; no backgrounds or decoration (rougier rule 8)
 # - fonts larger than library defaults (rougier rule 5); sentence-case titles; readable axis labels
+# altair refuses more than 5000 rows by default; real lab and survey files are often bigger
+alt.data_transformers.disable_max_rows()
+
 PALETTE = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#000000"]
 SINGLE = PALETTE[0]
 INK, MUTED, GRID, AXIS = "#1a1a1a", "#555555", "#ececec", "#bdbdbd"
@@ -72,7 +75,9 @@ def _configure(chart):
 
 
 def _style(chart: alt.Chart, title) -> alt.Chart:
-    if isinstance(title, str):
+    if isinstance(title, alt.TitleParams):
+        title.text = sentence(title.text)
+    elif isinstance(title, str):
         title = sentence(title)
     return _configure(chart.properties(width=WIDTH, height=HEIGHT, title=title, background="#ffffff"))
 
@@ -116,11 +121,21 @@ def render(df: pd.DataFrame, suggestion: dict) -> alt.Chart:
 
     elif fig == "line":
         y_field, y_title = _yagg(y, agg or "none")
-        chart = base.mark_line(color=SINGLE, strokeWidth=2, point=alt.OverlayMarkDef(size=60, color=SINGLE)).encode(
-            x=_enc(data, x), y=alt.Y(y_field, title=y_title, scale=alt.Scale(zero=False)),
-            tooltip=[alt.Tooltip(f"{x}:{_vtype(data, x)}"), alt.Tooltip(y_field, title=y_title, format=",.2f")],
-        )
-        title = f"{y_title} over {nice(x)}"
+        if color:
+            # one line per group (run, condition): averaging different runs into one line hides them
+            chart = base.mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=50)).encode(
+                x=_enc(data, x), y=alt.Y(y_field, title=y_title, scale=alt.Scale(zero=False)),
+                color=_color(color), detail=f"{color}:N",
+                tooltip=[alt.Tooltip(f"{color}:N"), alt.Tooltip(f"{x}:{_vtype(data, x)}"),
+                         alt.Tooltip(y_field, title=y_title, format=",.2f")],
+            )
+            title = f"{y_title} over {nice(x)}, one line per {nice(color)}"
+        else:
+            chart = base.mark_line(color=SINGLE, strokeWidth=2, point=alt.OverlayMarkDef(size=60, color=SINGLE)).encode(
+                x=_enc(data, x), y=alt.Y(y_field, title=y_title, scale=alt.Scale(zero=False)),
+                tooltip=[alt.Tooltip(f"{x}:{_vtype(data, x)}"), alt.Tooltip(y_field, title=y_title, format=",.2f")],
+            )
+            title = f"{y_title} over {nice(x)}"
 
     elif fig == "histogram":
         chart = base.mark_bar(color=SINGLE, cornerRadiusTopLeft=2, cornerRadiusTopRight=2).encode(
@@ -153,12 +168,39 @@ def render(df: pd.DataFrame, suggestion: dict) -> alt.Chart:
 
     elif fig == "scatter":
         opacity = 0.7 if len(data) < 1000 else 0.25
-        chart = base.mark_circle(size=60, color=SINGLE, opacity=opacity, stroke="#ffffff", strokeWidth=1).encode(
-            x=alt.X(f"{x}:Q", title=nice(x), scale=alt.Scale(zero=False)),
-            y=alt.Y(f"{y}:Q", title=nice(y), scale=alt.Scale(zero=False)),
-            tooltip=[f"{x}:Q", f"{y}:Q"],
-        )
-        title = f"{nice(y)} vs {nice(x)}"
+        enc = dict(x=alt.X(f"{x}:Q", title=nice(x), scale=alt.Scale(zero=False)),
+                   y=alt.Y(f"{y}:Q", title=nice(y), scale=alt.Scale(zero=False)),
+                   tooltip=[f"{x}:Q", f"{y}:Q"] + ([f"{color}:N"] if color else []))
+        if color:
+            enc["color"] = _color(color)
+            dots = base.mark_circle(size=60, opacity=opacity, stroke="#ffffff", strokeWidth=1).encode(**enc)
+        else:
+            dots = base.mark_circle(size=60, color=SINGLE, opacity=opacity, stroke="#ffffff", strokeWidth=1).encode(**enc)
+        chart = dots
+        fit = suggestion.get("fit")
+        fits = suggestion.get("fits")
+        if fits and color:
+            # one fitted line per group, in the group's color
+            rows = []
+            for f in fits:
+                sub = data[data[color].astype(str) == f["group"]]
+                lo, hi = float(sub[x].min()), float(sub[x].max())
+                for k in range(21):
+                    v = lo + (hi - lo) * k / 20
+                    rows.append({x: v, y: f["predict"](v), color: f["group"]})
+            lines = alt.Chart(pd.DataFrame(rows)).mark_line(strokeWidth=2, strokeDash=[6, 3]).encode(
+                x=f"{x}:Q", y=f"{y}:Q", color=_color(color), detail=f"{color}:N")
+            chart = dots + lines
+            title = alt.TitleParams(f"{nice(y)} vs {nice(x)}", subtitle=f"Dashed lines: a straight-line fit for each {nice(color)}")
+        elif fit:
+            # the fitted line is drawn from the same numbers the caption reports (see fit.py)
+            lo, hi = float(data[x].min()), float(data[x].max())
+            xs = [lo + (hi - lo) * k / 40 for k in range(41)]
+            line = pd.DataFrame({x: xs, y: [fit["predict"](v) for v in xs]})
+            chart = dots + alt.Chart(line).mark_line(color=INK, strokeWidth=2, strokeDash=[6, 3]).encode(x=f"{x}:Q", y=f"{y}:Q")
+            title = alt.TitleParams(f"{nice(y)} vs {nice(x)}", subtitle=fit["equation"])
+        else:
+            title = f"{nice(y)} vs {nice(x)}"
 
     elif fig == "pie":
         theta, t_title = _yagg(y, agg)
@@ -205,6 +247,14 @@ def render_finding(df: pd.DataFrame, result: dict, figure: str, show_others: boo
     # (color with purpose, rougier et al. 2014), and the title states the finding
     # (titles drive recall, kong et al. 2019).
     from claims import group_intervals  # local import keeps render usable without the claims module
+
+    design = result.get("design", "independent")
+    if design == "paired":
+        return _render_paired(result, figure)
+    if design == "factor":
+        if figure == "dot_ci":  # the pooled alternative: same figure as before, ignoring the factor
+            return render_finding(df, result["pooled"], "dot_ci", show_others, show_points)
+        return _render_factor(df, result, show_points)
 
     f = result["finding"]
     a, b = str(f.a), str(f.b)
@@ -262,6 +312,106 @@ def render_finding(df: pd.DataFrame, result: dict, figure: str, show_others: boo
     title = alt.TitleParams(result["message"], subtitle=subtitle)
     width = max(300, min(WIDTH, 120 * len(order)))
     return _configure(chart.properties(width=width, height=HEIGHT, title=title, background="#ffffff"))
+
+
+def _render_paired(result: dict, figure: str) -> alt.Chart:
+    # same subjects measured twice. "paired_lines": each subject's two values joined by a line,
+    # so readers see the change within subjects, not just two clouds of points.
+    # "paired_diff": each subject's difference with the average difference and its interval,
+    # which is exactly what the paired check tests.
+    f, pairs = result["finding"], result["pairs"]
+    a, b, idc = str(f.a), str(f.b), f.id_col
+    if figure == "paired_lines":
+        long = pairs.melt(id_vars=[idc], value_vars=[a, b], var_name="group", value_name="value")
+        long[idc] = long[idc].astype(str)
+        up = dict(zip(pairs[idc].astype(str), pairs[a] > pairs[b]))
+        long["change"] = long[idc].map(lambda i: f"{a} higher" if up[i] else f"{a} not higher")
+        x = alt.X("group:N", title=nice(f.group_col), sort=[a, b], axis=alt.Axis(labelAngle=0, labelFontSize=FONT),
+                  scale=alt.Scale(paddingOuter=0.6))
+        y = alt.Y("value:Q", title=nice(f.measure), scale=alt.Scale(zero=False))
+        lines = alt.Chart(long).mark_line(strokeWidth=1.5, opacity=0.55).encode(
+            x=x, y=y, detail=f"{idc}:N",
+            color=alt.Color("change:N", title=None, scale=alt.Scale(domain=[f"{a} higher", f"{a} not higher"],
+                                                                     range=[PALETTE[0], OTHER])),
+            tooltip=[alt.Tooltip(f"{idc}:N"), alt.Tooltip("group:N"), alt.Tooltip("value:Q", format=".2f")])
+        means = pd.DataFrame({"group": [a, b], "mean": [result["mean_a"], result["mean_b"]]})
+        avg = alt.Chart(means).mark_tick(color=INK, thickness=3, size=40).encode(
+            x=x, y="mean:Q", tooltip=[alt.Tooltip("group:N"), alt.Tooltip("mean:Q", title="average", format=".2f")])
+        chart = (lines + avg).resolve_scale(color="independent")
+        subtitle = (f"Each line joins one {nice(idc)}'s two values (blue: {a} higher). "
+                    f"Black ticks: averages.")
+        width = 320
+    elif figure == "paired_diff":
+        d = pd.DataFrame({idc: pairs[idc].astype(str), "difference": pairs[a] - pairs[b]})
+        d["jitter"] = (d.index * 0.618034) % 1 - 0.5
+        lo, hi = min(0.0, float(d["difference"].min()), result["low"]), max(0.0, float(d["difference"].max()), result["high"])
+        pad = (hi - lo) * 0.08 or 1
+        dscale = alt.Scale(domain=[lo - pad, hi + pad])
+        x = alt.X("difference:Q", title=f"{nice(f.measure)}: {a} minus {b}", scale=dscale)
+        dots = alt.Chart(d).mark_circle(size=60, opacity=0.6, color=PALETTE[0]).encode(
+            x=x, yOffset=alt.YOffset("jitter:Q", scale=alt.Scale(domain=[-1.5, 1.5])), y=alt.value(HEIGHT / 3),
+            tooltip=[alt.Tooltip(f"{idc}:N"), alt.Tooltip("difference:Q", format=".2f")])
+        s = pd.DataFrame({"gap": [result["gap"]], "low": [result["low"]], "high": [result["high"]]})
+        ci = alt.Chart(s).mark_rule(strokeWidth=3, color=INK).encode(x=alt.X("low:Q", scale=dscale), x2="high:Q", y=alt.value(HEIGHT * 0.7))
+        avg = alt.Chart(s).mark_circle(size=160, color=INK, opacity=1).encode(
+            x=alt.X("gap:Q", scale=dscale), y=alt.value(HEIGHT * 0.7),
+            tooltip=[alt.Tooltip("gap:Q", title="average difference", format=".2f"),
+                     alt.Tooltip("low:Q", title="95% CI low", format=".2f"), alt.Tooltip("high:Q", title="95% CI high", format=".2f")])
+        zero = alt.Chart(pd.DataFrame({"z": [0]})).mark_rule(color=MUTED, strokeDash=[4, 4]).encode(x=alt.X("z:Q", scale=dscale))
+        chart = zero + dots + ci + avg
+        subtitle = (f"Top: each {nice(idc)}'s difference. Bottom: the average difference and its 95% interval. "
+                    f"Dashed line: no difference.")
+        width = WIDTH
+    else:
+        raise ValueError(f"don't know how to draw paired figure: {figure}")
+    title = alt.TitleParams(sentence(result["message"]), subtitle=subtitle)
+    return _configure(chart.properties(width=width, height=HEIGHT, title=title, background="#ffffff"))
+
+
+def _render_factor(df: pd.DataFrame, result: dict, show_points: bool) -> alt.Chart:
+    # one small panel per level of the other variable, same y scale, each with its own verdict,
+    # so students see where the difference holds and where it doesn't
+    from claims import group_intervals, level_label
+
+    f = result["finding"]
+    a, b = str(f.a), str(f.b)
+    data = df[[f.factor_col, f.group_col, f.measure]].dropna().copy()
+    data["_level"] = data[f.factor_col].map(level_label)
+    data[f.group_col] = data[f.group_col].astype(str)
+    data = data[data[f.group_col].isin([a, b])]
+    lo = float(data[f.measure].min())
+    hi = float(data[f.measure].max())
+    pad = (hi - lo) * 0.05 or 1
+    yscale = alt.Scale(domain=[lo - pad, hi + pad], zero=False)
+    color = alt.Color(f"{f.group_col}:N", legend=None, scale=alt.Scale(domain=[a, b], range=PALETTE[:2]))
+    x = alt.X(f"{f.group_col}:N", title=None, sort=[a, b], axis=alt.Axis(labelAngle=0, labelFontSize=FONT))
+    panels = []
+    for k, p in enumerate(result["levels"]):
+        sub = data[data["_level"] == p["level"]]
+        summary = group_intervals(sub, f.group_col, f.measure, [a, b])
+        layers = []
+        if show_points:
+            raw = sub[[f.group_col, f.measure]].copy()
+            raw["jitter"] = (raw.groupby(f.group_col).cumcount() * 0.618034) % 1 - 0.5
+            layers.append(alt.Chart(raw).mark_circle(size=24, opacity=0.35).encode(
+                x=x, xOffset=alt.XOffset("jitter:Q", scale=alt.Scale(domain=[-1.6, 1.6])),
+                y=alt.Y(f"{f.measure}:Q", title=nice(f.measure) if k == 0 else None, scale=yscale), color=color))
+        layers.append(alt.Chart(summary).mark_rule(strokeWidth=3).encode(
+            x=x, y=alt.Y("low:Q", scale=yscale, title=nice(f.measure) if k == 0 else None), y2="high:Q", color=color))
+        layers.append(alt.Chart(summary).mark_circle(size=130, opacity=1, stroke="#ffffff", strokeWidth=1.5).encode(
+            x=x, y=alt.Y("mean:Q", scale=yscale), color=color,
+            tooltip=[alt.Tooltip(f"{f.group_col}:N"), alt.Tooltip("mean:Q", format=".2f", title="average"),
+                     alt.Tooltip("n:Q", title="values")]))
+        verdict = {"higher": f"{a} higher by {abs(p['gap']):.2f}", "lower": f"{a} lower by {abs(p['gap']):.2f}",
+                   "unclear": "can't tell apart"}[p["data_says"]]
+        panels.append(alt.layer(*layers).properties(
+            width=150, height=HEIGHT,
+            title=alt.TitleParams(f"{nice(f.factor_col)} = {p['level']}", subtitle=verdict, fontSize=FONT,
+                                  subtitleFontSize=FONT - 1, anchor="middle")))
+    chart = alt.hconcat(*panels, spacing=12).resolve_scale(y="shared")
+    marks = ("Small dots: each value. " if show_points else "") + "Large dots: averages. Lines: 95% confidence intervals."
+    title = alt.TitleParams(sentence(result["message"]), subtitle=marks, anchor="start")
+    return _configure(chart.properties(title=title, background="#ffffff"))
 
 
 def to_png(chart: alt.Chart, scale: float = 2.0) -> bytes:

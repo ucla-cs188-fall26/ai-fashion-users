@@ -15,6 +15,11 @@ def show_points(result: dict) -> bool:
 
 def suggest_for_finding(result: dict, n_groups: int) -> dict:
     # result = claims.check(...) output; n_groups = how many groups the category column has
+    design = result.get("design", "independent")
+    if design == "paired":
+        return _paired_plan(result)
+    if design == "factor":
+        return _factor_plan(result, n_groups)
     f: Finding = result["finding"]
     unclear = result["status"] == "unclear"
     points = show_points(result)
@@ -69,3 +74,70 @@ def suggest_for_finding(result: dict, n_groups: int) -> dict:
             f"making; other groups are hidden by default or shown in gray."), "sources": cite("expert", "rougier", "bao")})
 
     return {"suggested": suggested, "ruled_out": ruled_out, "visible_share": share, "show_points": points}
+
+
+def _paired_plan(result: dict) -> dict:
+    # same subjects measured twice: show the change within each subject
+    f: Finding = result["finding"]
+    who = f.id_col
+    lines = {
+        "figure": "paired_lines", "label": f"Each {who}'s two values, joined",
+        "why": (f"Each {who} was measured under both {f.a} and {f.b}, so the question is how each one changed. "
+                f"A line per {who} shows that directly: lines going the same way mean a consistent change, even "
+                f"when {who} values differ a lot from each other."),
+        "emphasis": f"The change within each {who}, and how consistent it is.",
+        "limit": (f"With many {who} values the lines tangle; the difference figure stays readable. "
+                  f"The lines show raw values, so read the size of the change from the caption."),
+        "sources": cite("tea_design", "planet", "rougier"),
+    }
+    diffs = {
+        "figure": "paired_diff", "label": "Differences, with their average and 95% interval",
+        "why": (f"The paired check looks at one number per {who}: {f.a} minus {f.b}. This figure shows exactly "
+                f"those differences, their average, and its 95% interval; if the interval stays clear of the dashed "
+                f"zero line, the change is supported."),
+        "emphasis": "The size of the change and how certain it is.",
+        "limit": f"It hides the raw values, so readers can't see where each {who} started.",
+        "sources": cite("tea_design", "cumming", "cleveland"),
+    }
+    ruled_out = [
+        {"label": "Two separate groups side by side", "why_not": (
+            f"Drawing {f.a} and {f.b} as separate clouds of dots or bars hides that they are the same {who} values. "
+            + result["design_note"]), "sources": cite("tea_design", "planet")},
+        {"label": "Bar chart of averages", "why_not": (
+            f"Two bars hide every {who}'s change; the same two averages could come from all of them rising or from "
+            f"half rising and half falling."), "sources": cite("weissgerber")},
+    ]
+    return {"suggested": [lines, diffs], "ruled_out": ruled_out, "visible_share": 0.0, "show_points": True}
+
+
+def _factor_plan(result: dict, n_groups: int) -> dict:
+    # another variable may change the answer: one panel per level, pooled view as the alternative
+    f: Finding = result["finding"]
+    k = len(result["levels"])
+    panels = {
+        "figure": "factor_panels", "label": f"One panel per {f.factor_col}",
+        "why": (f"Your comparison is checked separately at each {f.factor_col}, so the figure shows each one in its "
+                f"own panel on the same scale, with its own verdict on top. Readers can see where {f.a} and {f.b} "
+                f"differ and where they don't."),
+        "emphasis": f"Whether the difference holds at every {f.factor_col}.",
+        "limit": (f"{k} panels take space; past about 6 they get hard to compare. Checking {k} levels one after "
+                  f"another also raises the chance that one difference is a fluke, so look for a consistent pattern."),
+        "sources": cite("simpson", "tea_design", "rougier"),
+    }
+    pooled = {
+        "figure": "dot_ci", "label": f"Everything pooled (ignores {f.factor_col})",
+        "why": (f"This is the comparison without {f.factor_col}: all {f.a} values against all {f.b} values. "
+                f"It's here so you can see what {f.factor_col} changes. " + result["design_note"]),
+        "emphasis": "The overall gap, as if the other variable didn't matter.",
+        "limit": (f"If the difference depends on {f.factor_col}, this single comparison is misleading on its own."),
+        "sources": cite("simpson", "weissgerber"),
+    }
+    ruled_out = []
+    if result["reversal"] or result["masked"] or result["status"] == "depends":
+        ruled_out.append({"label": "One pooled comparison as your main figure", "why_not": result["design_note"],
+                          "sources": cite("simpson")})
+    ruled_out.append({"label": "Bar chart of averages per level", "why_not": (
+        f"Bars hide how many values sit behind each average and how spread out they are; with a few values per "
+        f"{f.factor_col} that matters."), "sources": cite("weissgerber")})
+    return {"suggested": [panels, pooled], "ruled_out": ruled_out, "visible_share": 0.0,
+            "show_points": max(result["n_a"], result["n_b"]) <= MAX_POINTS_PER_GROUP}

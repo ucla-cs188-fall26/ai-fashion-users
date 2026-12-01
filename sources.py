@@ -36,6 +36,14 @@ SOURCES = {
                    "percentile intervals",
                    "https://arxiv.org/abs/1411.5279"),
     "tea": ("Tea (Jun et al. 2019): start from the hypothesis, pick a valid test, report effect size", None),
+    "tea_design": ("Tea (Jun et al. 2019): the study design (between- or within-subjects, plus a participant key "
+                   "column) decides which test is valid, e.g. a paired t-test when each participant appears twice", None),
+    "planet": ("PLanet (Bielicke et al., UIST 2026): within-subjects comparisons remove person-to-person variation, so whether "
+               "a variable is compared within or between subjects matters", None),
+    "simpson": ("Simpson 1951 (Simpson's paradox): a difference between groups can shrink, vanish or reverse once "
+                "a third variable is taken into account", None),
+    "tidy": ("Tea (Jun et al. 2019) and Wickham 2014, tidy data: analysis tools expect one table in long format, "
+             "one row per observation", None),
     "expert": ("Our expert interview (Dr. Stoops): know what you're comparing, one central message, stay in 2D",
                None),
     "team": ("Team heuristic: a convention we chose, to be tested in walkthroughs", None),

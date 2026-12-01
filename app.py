@@ -589,7 +589,6 @@ def main():
     st.title("Figure Helper")
     st.write("Tell us about your data and the finding you want to show. We'll check it against your data, "
              "suggest figures that fit, explain why, and explain why the others don't.")
-    st.caption("Your data stays on the computer running this app. Nothing is sent to ChatGPT or any other AI service.")
 
     st.header("1. Your data")
     df, source = step_data()

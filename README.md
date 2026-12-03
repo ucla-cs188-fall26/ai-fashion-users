@@ -1,4 +1,6 @@
-# Figure Helper
+# PLOTWISE
+<img width="1640" height="1984" alt="IMG_A8BC0649BDBA-1" src="https://github.com/user-attachments/assets/6b67a22a-7266-4cbd-93c6-85b8910a9231" />
+
 
 A CS 188 prototype that helps undergrad and early grad students pick the right figure for a research finding.
 

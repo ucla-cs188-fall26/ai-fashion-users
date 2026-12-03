@@ -8,7 +8,7 @@ You give it your data (CSV, Excel or LibreOffice, including messy lab workbooks)
 
 Figure choice is treated as a constraint satisfaction problem (an idea borrowed from Tea). Like Tea, which takes a hypothesis and a study design instead of a test name, the student's finding, the study design and the column types act as constraints. Hard constraints rule figures out (a line implies an order that majors don't have); soft constraints rank the rest by how visible they make the finding. Every explanation comes from the specific constraint that passed or failed, and every rule cites its source (a paper, our expert interview, or a team heuristic) in `sources.py`.
 
-**Team:** Anusha Singhai, Dravya Jain, Mawaddah
+**Team:** Anusha Singhai, Dravya Jain, Mawaddah Ali
 **Video:** _add link here_
 **Python:** 3.12 or newer (numpy and scipy need it; tested on 3.13 and 3.14)
 

@@ -585,8 +585,8 @@ def step_results(typed, selected, goal, intent=None, summary="mean", split=None)
 def main():
     # one scrolling page with numbered steps and streamlit's default look (anusha's layout);
     # every feature from the later versions is kept.
-    st.set_page_config(page_title="Figure Helper", page_icon="📊", layout="centered")
-    st.title("Figure Helper")
+    st.set_page_config(page_title="PLOTWISE", page_icon="📊", layout="centered")
+    st.title("PLOTWISE")
     st.write("Tell us about your data and the finding you want to show. We'll check it against your data, "
              "suggest figures that fit, explain why, and explain why the others don't.")
 

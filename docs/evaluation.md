@@ -1,7 +1,7 @@
 # Evaluation plan and first results
 
 ## Why
-A TA asked at crit why a student wouldn't just use Gemini. Our answer is that Figure Helper only draws valid figures, checks the student's finding against the data, and explains every choice. Those are claims, so we test them, the way Tea was tested: Tea's authors compared its test choices against 12 textbook tutorials and it matched 9.
+A TA asked at crit why a student wouldn't just use Gemini. Our answer is that PLOTWISE only draws valid figures, checks the student's finding against the data, and explains every choice. Those are claims, so we test them, the way Tea was tested: Tea's authors compared its test choices against 12 textbook tutorials and it matched 9.
 
 ## Part 1: textbook benchmark (run Nov 14, re-run Nov 30 after v2)
 Six datasets that ship with R. Each one's official documentation runs a specific analysis and draws a specific figure; that is the reference answer. Full table: [evaluation_results.md](evaluation_results.md). Re-run with `python benchmarks/textbook.py`.

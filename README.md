@@ -34,6 +34,9 @@ streamlit run app.py
 The app opens at http://localhost:8501.
 
 ## core scenario 1: explore a messy lab workbook
+
+Recording: https://drive.google.com/file/d/1GLcSdpv8j4BlGdf8o_UyFCJIEMFWwd3-/view?usp=sharing
+
 *Persona: A second-year chemistry lab student who inherited a workbook from a previous student. She has no hypothesis yet; she wants to understand what is in the data and find a figure worth following up.*
 
 Goal: Understand what the data contains, and find a figure that shows a pattern worth following up.
@@ -48,6 +51,9 @@ Goal: Understand what the data contains, and find a figure that shows a pattern 
 
 
 ## core scenario 2: check a finding about two groups
+
+Recording: https://drive.google.com/file/d/1kFdX3qNoVViE0MFmg-AAF58OIOAg9Nrr/view?usp=sharing 
+
 *Persona: an undergrad writing up a class survey who wants to show that chemistry majors have lower GPAs than english majors.*
 
 Goal: Test that specific finding with a valid method, and get a figure that shows it honestly.

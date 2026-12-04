@@ -33,7 +33,19 @@ streamlit run app.py
 ```
 The app opens at http://localhost:8501.
 
-## core scenario 1: check a finding about two groups
+## core scenario 1: explore a messy lab workbook
+*Persona: Maya, a second-year chemistry lab student who inherited a workbook from a previous student. She has no hypothesis yet; she wants to understand what is in the data and find a figure worth following up.*
+
+`distillation_lab_example.xlsx` is a simulated lab workbook laid out like real ones: a title row, settings beside the table, two runs stacked in one sheet, a formula error, an impossible value, and calibration trials side by side.
+1. upload the workbook. The app finds each table, tidies it, and lists every change it made
+2. sheet **Column runs**, **Show change over time**, columns `Elapsed time (min)` and `xD (wt %)`: the app flags the 117.4% value and draws one line per run instead of averaging the runs together
+3. same sheet, **Compare groups** with `table` and `xD (wt %)`: the app warns that readings taken one after another aren't independent and offers a slider to keep only the steady part
+4. sheet **Calibration**, **Explore a relationship**, columns `Ethanol (wt %)` and `Refractive index`: fitted line with its equation, r with a 95% interval, a warning that the dots curve, and a curved fit
+5. open "Why some other charts do not fit" to see what was ruled out and why
+
+Workbooks often hold more than one kind of table per sheet (for example feed checks and GC samples, one of each per trial). The app splits them, stacks each kind across trials, and asks which one you want. For a relationship split by another column (one Arrhenius line per flow rate, one calibration per trial), it fits a line per group and reports each slope with its 95% interval.
+
+## core scenario 2: check a finding about two groups
 *Persona: an undergrad writing up a class survey who wants to show that chemistry majors have lower GPAs than english majors.*
 1. pick `grades_by_major.csv` from the example dropdown
 2. under "What do you want to show?" choose **Compare groups**, then pick the columns `major` and `gpa`
@@ -44,7 +56,7 @@ The app opens at http://localhost:8501.
 
 Two more findings with the same data: `computer science` / `not sure` / `english` (the data can't tell them apart, and the title says so), and `english` / `has a lower average gpa than` / `chemistry` (the data shows the opposite, and the figure is titled with what the data actually shows).
 
-## core scenario 2: is my comparison fair? (study design)
+## other examples: is my comparison fair? (study design)
 *Persona: a biology undergrad writing a lab report. The same patients took both drugs, so comparing two separate groups would be wrong.*
 1. pick `sleep_drug_student1908.csv`, choose **Compare groups**, then the columns `group` and `extra`
 2. state the finding `2` / `has a higher average extra than` / `1`. As separate groups the data **can't tell them apart**, and the app points out that the same `ID` values appear in both groups
@@ -53,23 +65,13 @@ Two more findings with the same data: `computer science` / `not sure` / `english
 
 The same question with another variable that matters: `tooth_growth_vitamin_c.csv`, columns `supp` and `len`, finding `OJ` / `has a higher average len than` / `VC`. Pooled, the data can't tell them apart; the app says `dose` explains 70% of the variation. Choose **Something else might affect the result** and `dose`: OJ is higher at doses 0.5 and 1 but not at 2, shown as one panel per dose.
 
-## messy lab workbook
-`distillation_lab_example.xlsx` is a simulated lab workbook laid out like real ones: a title row, settings beside the table, two runs stacked in one sheet, a formula error, an impossible value, and calibration trials side by side.
-- sheet **Column runs**, **Show change over time**, columns `Elapsed time (min)` and `xD (wt %)`: the app lists what it tidied, flags the 117.4% value, and draws one line per run instead of averaging the runs together
-- same sheet, **Compare groups** with `table` and `xD (wt %)`: the app warns that readings taken one after another aren't independent and offers a slider to keep only the steady part
-- sheet **Calibration**, **Explore a relationship**, columns `Ethanol (wt %)` and `Refractive index`: fitted line with its equation, r with a 95% interval, a warning that the dots curve, and a curved fit
-
-Workbooks often hold more than one kind of table per sheet (for example feed checks and GC samples, one of each per trial). The app splits them, stacks each kind across trials, and asks which one you want. For a relationship split by another column (one Arrhenius line per flow rate, one calibration per trial), it fits a line per group and reports each slope with its 95% interval.
-
-Other examples: `temperature_monthly.csv` (`month` + `avg_temp_c`, trend: line chart), `height_weight.csv` (`height_cm` + `weight_kg`, relationship: scatter with fitted line), and `grades_by_major.csv` with `year` + `gpa` as a trend (nothing fits until you change `year` to **numeric**).
-
 ## real datasets to try
 The `data/` folder also has six classic datasets from published studies (they ship with R, and their documentation describes the original analysis):
 - `plant_growth_dobson1983.csv`: compare `trt2` vs `trt1` on `weight`
 - `chick_weights_by_feed.csv`: compare `casein` vs `horsebean` on `weight`
 - `insect_sprays_beall1942.csv`: compare spray `C` vs `A` on `count`
 - `car_stopping_distance_1920s.csv`: relationship between `speed` and `dist`
-- `sleep_drug_student1908.csv` and `tooth_growth_vitamin_c.csv`: study design (core scenario 2)
+- `sleep_drug_student1908.csv` and `tooth_growth_vitamin_c.csv`: study design (other examples: study design)
 
 ## evaluation
 `python benchmarks/textbook.py` checks the tool against the documented analysis of each dataset (v2 agrees on all 6; v1 agreed on 3). `docs/evaluation.md` also covers a real lab workbook test and the plan for comparing with Gemini and ChatGPT.

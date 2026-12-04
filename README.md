@@ -34,27 +34,30 @@ streamlit run app.py
 The app opens at http://localhost:8501.
 
 ## core scenario 1: explore a messy lab workbook
-*Persona: Maya, a second-year chemistry lab student who inherited a workbook from a previous student. She has no hypothesis yet; she wants to understand what is in the data and find a figure worth following up.*
+*Persona: A second-year chemistry lab student who inherited a workbook from a previous student. She has no hypothesis yet; she wants to understand what is in the data and find a figure worth following up.*
+
+Goal: Understand what the data contains, and find a figure that shows a pattern worth following up.
 
 `distillation_lab_example.xlsx` is a simulated lab workbook laid out like real ones: a title row, settings beside the table, two runs stacked in one sheet, a formula error, an impossible value, and calibration trials side by side.
-1. upload the workbook. The app finds each table, tidies it, and lists every change it made
-2. sheet **Column runs**, **Show change over time**, columns `Elapsed time (min)` and `xD (wt %)`: the app flags the 117.4% value and draws one line per run instead of averaging the runs together
-3. same sheet, **Compare groups** with `table` and `xD (wt %)`: the app warns that readings taken one after another aren't independent and offers a slider to keep only the steady part
-4. sheet **Calibration**, **Explore a relationship**, columns `Ethanol (wt %)` and `Refractive index`: fitted line with its equation, r with a 95% interval, a warning that the dots curve, and a curved fit
-5. open "Why some other charts do not fit" to see what was ruled out and why
+  1. She uploads the workbook (distillation_lab_example.xlsx is the example).
+  2. The app finds each table, tidies it, and lists every change it made. It also flags problems such as an impossible values.
+  3. She picks a goal rather than a claim: Show change over time, Explore a relationship, or Compare groups. She picks the columns.
+  4. The app suggests figures, such as one line per run, or a scatter with a fitted line and r. It says why each fits and why other charts were ruled out.
+  5. It warns about structure she wouldn't have noticed, such as non-independent readings or curved data.
+  6. She finishes with a figure, a sense of the data's quality, and a candidate pattern.
 
-Workbooks often hold more than one kind of table per sheet (for example feed checks and GC samples, one of each per trial). The app splits them, stacks each kind across trials, and asks which one you want. For a relationship split by another column (one Arrhenius line per flow rate, one calibration per trial), it fits a line per group and reports each slope with its 95% interval.
 
 ## core scenario 2: check a finding about two groups
 *Persona: an undergrad writing up a class survey who wants to show that chemistry majors have lower GPAs than english majors.*
+
+Goal: Test that specific finding with a valid method, and get a figure that shows it honestly.
+
 1. pick `grades_by_major.csv` from the example dropdown
 2. under "What do you want to show?" choose **Compare groups**, then pick the columns `major` and `gpa`
 3. under **What do you think your data shows?**, pick `chemistry`, `has a lower average gpa than`, `english`
 4. leave **How was this data collected?** on *Different subjects in each group*
 5. the data supports the finding (gap -0.40, 95% CI -0.60 to -0.19). The figure shows every value plus each group's average and 95% interval, both groups highlighted, with the finding as the title and a suggested caption
 6. open "How we checked this", "Where these rules come from", and "Why some other charts do not fit", then click **Download this figure as PNG**
-
-Two more findings with the same data: `computer science` / `not sure` / `english` (the data can't tell them apart, and the title says so), and `english` / `has a lower average gpa than` / `chemistry` (the data shows the opposite, and the figure is titled with what the data actually shows).
 
 ## other examples: is my comparison fair? (study design)
 *Persona: a biology undergrad writing a lab report. The same patients took both drugs, so comparing two separate groups would be wrong.*

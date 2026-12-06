@@ -358,23 +358,38 @@ def steady_state_filter(typed, finding, source):
     return typed
 
 
-def step_finding_results(typed, finding, source):
-    st.header("4. What your data says, and a figure for it")
-    typed = steady_state_filter(typed, finding, source)
-    try:
-        result = check(typed, finding)
-    except ValueError as e:
-        st.error(str(e))
-        return
+def show_finding_explanation(result, chosen):
+    st.subheader("What the data shows")
     box = {"supported": st.success, "found": st.success, "contradicted": st.error, "unclear": st.warning,
            "depends": st.warning}[result["status"]]
     box(result["headline"])
-    st.caption(result["detail"])
+    if result["design"] != "factor":
+        low, high = result["low"], result["high"]
+        if low > 0:
+            interpretation = "The interval is entirely above zero, which supports a higher average for the first group."
+        elif high < 0:
+            interpretation = "The interval is entirely below zero, which supports a lower average for the first group."
+        else:
+            interpretation = "The interval includes zero, so the data leaves open the possibility of no difference."
+        st.write(f"The 95% confidence interval for the difference ({result['finding'].a} minus "
+                 f"{result['finding'].b}) is {low:+.2f} to {high:+.2f}. {interpretation}")
     if result.get("design_note"):
         st.info(result["design_note"])
     if result["small_n"]:
         st.caption("Heads up: with fewer than 10 values in a group, the interval is rough. Treat it as a first look.")
+
+    st.markdown("**Why it fits your finding**")
+    st.write(chosen["why"])
+    with st.expander("Figure emphasis and limitations"):
+        st.markdown("**What it emphasizes**")
+        st.write(chosen["emphasis"])
+        st.markdown("**Keep in mind**")
+        st.write(chosen["limit"])
+
+
+def show_finding_method(finding, result):
     with st.expander("How we checked this"):
+        st.write(result["detail"])
         if finding.design == "paired":
             st.markdown(
                 f"Each {finding.id_col} was measured under both {finding.a} and {finding.b}, so we looked at one number "
@@ -406,6 +421,15 @@ def step_finding_results(typed, finding, source):
                 "chance of a fluke, so decide on your finding before you check it.")
             show_sources(cite("tea", "hesterberg"))
 
+
+def step_finding_results(typed, finding, source):
+    st.header("4. What your data says, and a figure for it")
+    typed = steady_state_filter(typed, finding, source)
+    try:
+        result = check(typed, finding)
+    except ValueError as e:
+        st.error(str(e))
+        return
     n_groups = typed[finding.group_col].nunique()
     plan = suggest_for_finding(result, n_groups)
     labels = [s["label"] for s in plan["suggested"]]
@@ -420,17 +444,17 @@ def step_finding_results(typed, finding, source):
             st.caption("RECOMMENDED · built around your finding")
         if result["status"] in ("contradicted", "depends"):
             st.caption("The title states what your data shows, not your original claim.")
-        left = right = st.container()  # stacked: chart, then explanation
-        with left:
-            chart = render_finding(typed, result, chosen["figure"], show_others, plan["show_points"])
+        chart = render_finding(typed, result, chosen["figure"], show_others, plan["show_points"])
+        if chosen["figure"] == "factor_panels":
+            # A run of panels needs the full results width.
             st.altair_chart(chart, theme=None, width="content")
-        with right:
-            st.markdown("**Why it fits your finding**")
-            st.write(chosen["why"])
-            st.markdown("**What it emphasizes**")
-            st.write(chosen["emphasis"])
-            st.markdown("**Keep in mind**")
-            st.write(chosen["limit"])
+            show_finding_explanation(result, chosen)
+        else:
+            figure_column, explanation_column = st.columns([3, 2])
+            figure_column.altair_chart(chart, theme=None, width="stretch")
+            with explanation_column:
+                show_finding_explanation(result, chosen)
+        show_finding_method(finding, result)
         st.markdown("**Suggested caption** (every figure needs one)")
         st.code(caption(result, chosen["figure"], plan["show_points"]), language=None, wrap_lines=True)
         with st.expander("Where these rules come from"):

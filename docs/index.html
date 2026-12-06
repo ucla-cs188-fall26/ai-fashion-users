@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLOTWISE: start from your finding, not a chart type</title>
+<meta name="description" content="PLOTWISE helps students turn the finding they want to show into an honest figure. CS 188 HCI final project, UCLA Fall 2026.">
+<link rel="icon" href="assets/logo.jpg">
+<style>
+  :root {
+    --navy: #2c3087;
+    --navy-dark: #1f2266;
+    --sage: #80a890;
+    --sage-light: #eef4f0;
+    --ink: #1d2030;
+    --muted: #5a5f73;
+    --line: #dfe2ea;
+    --bg: #ffffff;
+    --soft: #f6f7fb;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--ink); background: var(--bg);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  a { color: var(--navy); }
+  img { max-width: 100%; display: block; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* nav */
+  nav.top {
+    position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.94);
+    backdrop-filter: blur(6px); border-bottom: 1px solid var(--line);
+  }
+  nav.top .wrap { display: flex; align-items: center; gap: 20px; height: 56px; overflow-x: auto; white-space: nowrap; }
+  nav.top .brand { flex-shrink: 0; margin-right: 6px; display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--navy); text-decoration: none; letter-spacing: .04em; }
+  nav.top .brand img { width: 30px; height: 30px; object-fit: contain; }
+  nav.top a.link { color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav.top a.link:hover { color: var(--navy); }
+
+  /* hero */
+  header.hero { background: linear-gradient(180deg, var(--sage-light), #fff); padding: 56px 0 40px; }
+  .hero .wrap { display: grid; grid-template-columns: 220px 1fr; gap: 40px; align-items: center; }
+  .hero img.logo { width: 220px; border-radius: 24px; }
+  .hero h1 { font-size: 52px; line-height: 1.05; margin: 0 0 12px; color: var(--navy); letter-spacing: .03em; }
+  .hero p.tag { font-size: 22px; line-height: 1.45; margin: 0 0 18px; }
+  .hero .meta { color: var(--muted); font-size: 15px; margin-bottom: 20px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn { display: inline-block; padding: 10px 18px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 15px; }
+  .btn.primary { background: var(--navy); color: #fff; }
+  .btn.primary:hover { background: var(--navy-dark); }
+  .btn.ghost { border: 1.5px solid var(--navy); color: var(--navy); background: #fff; }
+
+  /* sections */
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  section.alt { background: var(--soft); }
+  h2 { font-size: 32px; margin: 0 0 6px; color: var(--navy); }
+  .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: 13px; font-weight: 700; color: var(--sage); margin-bottom: 6px; }
+  .lede { font-size: 19px; color: var(--muted); max-width: 760px; margin: 0 0 28px; }
+  h3 { font-size: 21px; margin: 28px 0 10px; }
+  p { margin: 0 0 14px; }
+
+  .statement {
+    font-size: 24px; line-height: 1.45; font-weight: 600; border-left: 6px solid var(--sage);
+    padding: 6px 0 6px 22px; margin: 0 0 28px; max-width: 900px;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; }
+  .card h4 { margin: 0 0 8px; font-size: 17px; }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+  .card ul { padding-left: 20px; margin: 0 0 10px; }
+
+  figure { margin: 0; }
+  figure img { border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+  figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  figure a { display: block; }
+
+  /* timeline of problem statement */
+  .evolve { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--line); }
+  .evolve li { position: relative; padding: 0 0 18px 22px; }
+  .evolve li::before { content: ""; position: absolute; left: -7px; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--line); }
+  .evolve li.now::before { background: var(--navy); }
+  .evolve .when { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+
+  /* quotes */
+  .quotes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin: 8px 0 28px; }
+  blockquote {
+    margin: 0; background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px 22px; font-size: 19px; line-height: 1.45;
+  }
+  blockquote::before { content: "\201C"; display: block; font-size: 44px; line-height: .6; color: var(--sage); font-family: Georgia, serif; }
+  blockquote cite { display: block; margin-top: 10px; font-size: 14px; font-style: normal; color: var(--muted); }
+
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  th { background: var(--sage-light); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+
+  .scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; margin-top: 14px; padding: 0; list-style: none; counter-reset: s; }
+  .scenes li { counter-increment: s; font-size: 15px; padding-left: 30px; position: relative; }
+  .scenes li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+
+  .proto { position: relative; }
+  .proto .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--line); color: var(--muted); margin-bottom: 8px; }
+  .proto.chosen .badge { background: var(--navy); color: #fff; }
+  .proto.chosen figure img { outline: 3px solid var(--navy); outline-offset: 3px; }
+  .proto h4 { margin: 4px 0 6px; }
+  .proto p { font-size: 15px; }
+
+  .goal { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; margin-bottom: 22px; }
+  .goal > div { padding: 20px 22px; }
+  .goal .yes { border-left: 1px solid var(--line); }
+  .goal h4 { margin: 0 0 8px; }
+  .goal .label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
+  .goal .label.ok { color: #2f7a4f; }
+  .goal .label.gap { color: #a35a12; }
+  .goal-head { background: var(--navy); color: #fff; padding: 14px 22px; grid-column: 1 / -1; }
+  .goal-head h4 { margin: 0; color: #fff; }
+  .goal-head p { margin: 4px 0 0; font-size: 15px; opacity: .9; }
+
+  .video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: #000; }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .pill.done { background: #e3f2e8; color: #2f7a4f; }
+  .pill.next { background: #fcefdf; color: #a35a12; }
+
+  footer { background: var(--navy); color: #fff; padding: 36px 0; font-size: 15px; }
+  footer a { color: #fff; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+
+  @media (max-width: 820px) {
+    th, td { padding: 10px 8px; font-size: 14px; }
+    .hero .wrap, .grid2, .grid3, .quotes, .goal, .scenes { grid-template-columns: 1fr; }
+    .hero img.logo { width: 140px; }
+    .hero h1 { font-size: 40px; }
+    .goal .yes { border-left: 0; border-top: 1px solid var(--line); }
+    .statement { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/logo.jpg" alt="">PLOTWISE</a>
+    <a class="link" href="#problem">Problem</a>
+    <a class="link" href="#research">User research</a>
+    <a class="link" href="#sketches">Sketches</a>
+    <a class="link" href="#prototypes">Prototypes</a>
+    <a class="link" href="#goals">Design goals</a>
+    <a class="link" href="#demo">Demo</a>
+    <a class="link" href="#testing">Usability tests</a>
+    <a class="link" href="#space">Design space</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <img class="logo" src="assets/logo.jpg" alt="PLOTWISE logo: a navy cat wearing glasses with a line chart in one lens and a bar chart in the other">
+    <div>
+      <h1>PLOTWISE</h1>
+      <p class="tag">Tell us about your data and the finding you want to show. PLOTWISE checks it against your data, suggests figures that fit, and explains why, and why the others don't.</p>
+      <div class="meta">Team MAD Scientists: Mawaddah Ali, Anusha Singhai, Dravya Jain &middot; CS 188 Human-Computer Interaction, UCLA, Fall 2026</div>
+      <div class="btns">
+        <a class="btn primary" href="#demo">Watch the demo</a>
+        <a class="btn ghost" href="https://github.com/ucla-cs188-fall26/ai-fashion-users">Code on GitHub</a>
+        <a class="btn ghost" href="https://github.com/ucla-cs188-fall26/ai-fashion-users#readme">Install and run</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- problem -->
+<section id="problem">
+  <div class="wrap">
+    <div class="kicker">The problem</div>
+    <h2>Students think in findings. Chart tools ask for chart types.</h2>
+    <p class="statement">Students and early researchers know the finding they want to show, but chart tools make them start by picking a chart type, and none of them check whether the data actually supports that finding. So students pick figures by how they look, compare several versions, or wait for a mentor, and a convincing figure can still show something the data doesn't support.</p>
+
+    <div class="grid2">
+      <div>
+        <h3>How the problem statement changed</h3>
+        <ol class="evolve">
+          <li><div class="when">Kickoff</div>We assumed the hard part was <em>making</em> a figure: the tools, the code, the formatting.</li>
+          <li><div class="when">After interviews (Crit day)</div>Students and early researchers need help in choosing and creating clear figures because limited visualization experience and confusing tools make the process hard and time-consuming.</li>
+          <li><div class="when">First prototype</div>Students and early researchers usually know the finding they want to show, but chart tools make them start by picking a chart type instead. So they choose a figure by how it looks, make several versions to compare, or wait for a mentor to decide.</li>
+          <li class="now"><div class="when">Final</div>After comparing PLOTWISE with other tools, we added that none of them check whether the data actually supports the finding.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>Our technical insight</h3>
+        <div class="card">
+          <p>Like <a href="https://tea-lang.org/">Tea</a> does for statistical tests, we treat choosing a figure as a rule-based problem.</p>
+          <ul>
+            <li>The student states a <strong>finding</strong> ("English majors have a higher average GPA than chemistry majors"), not a chart type.</li>
+            <li>PLOTWISE asks <strong>how the data was collected</strong> (different subjects in each group, the same subjects measured twice, or something else that might affect the result) and checks the finding with the matching method.</li>
+            <li>Rules <strong>rule out figures that would mislead</strong> and rank the rest by how clearly they show the finding. Every rule cites a paper, our expert interview, or is labeled as a team rule of thumb.</li>
+            <li>The figure is <strong>titled with what the data actually shows</strong>, which may not be what the student expected.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- user research -->
+<section id="research" class="alt">
+  <div class="wrap">
+    <div class="kicker">User research</div>
+    <h2>Who we talked to, and what they said</h2>
+    <p class="lede">We interviewed five undergraduate students who make figures for research labs and course lab reports. Later, we also interviewed an experienced researcher about how experts choose a figure.</p>
+
+    <div class="grid3">
+      <div class="card">
+        <h4>Who</h4>
+        <p>5 undergraduate students in STEM and economics (including chemical engineering, MIMG, economics, and cerebral palsy research), recruited through friends, classmates, and lab contacts. Plus 1 experienced researcher.</p>
+      </div>
+      <div class="card">
+        <h4>How</h4>
+        <p>Semi-structured interviews, 5 to 10 minutes each, in person and remote. After in-class feedback, we revised the protocol to ask participants to walk us through a figure they had made.</p>
+      </div>
+      <div class="card">
+        <h4>Why these people</h4>
+        <p>Students are our target users: they have to show data visually but don't yet have an expert's intuition. Interviews let us hear their process and frustrations in their own words.</p>
+      </div>
+    </div>
+
+    <h3>In their words</h3>
+    <div class="quotes">
+      <blockquote>There's just like a lot of different options, and so I wasn't sure which one would be the most appropriate.<cite>Environmental economics student, on what took longest. She picked a line chart because its line "was sloping up," then changed it when someone she worked with suggested a figure that showed the data better.</cite></blockquote>
+      <blockquote>I did know what I wanted to show. I just didn't know how to make it show it though.<cite>Undergraduate researcher in a genetics lab, who said this was the part that took the longest</cite></blockquote>
+      <blockquote>It was really hard to make it look pretty and also look scientifically real.<cite>The same researcher, on a bar graph with weak error bars from a small sample</cite></blockquote>
+      <blockquote>ChatGPT is so bad at this.<cite>Chemical engineering student, on choosing how to represent data</cite></blockquote>
+      <blockquote>Excel is hard to use because I don't know what the different features are supposed to do.<cite>Researcher with experience in a cerebral palsy lab</cite></blockquote>
+      <blockquote>What are you comparing? If you tell people one thing, they remember one thing.<cite>Experienced researcher, from our interview notes, on how experts start: from the central message, not the chart</cite></blockquote>
+    </div>
+
+    <h3>What we learned</h3>
+    <div class="tablewrap"><table>
+      <tr><th style="width:34%">Observation</th><th>What it meant for the design</th></tr>
+      <tr><td>Most participants found it harder to decide which figure to make than to build it.</td><td>We moved our focus from creating figures to choosing them.</td></tr>
+      <tr><td>Participants made several figures to compare by eye, or relied on a professor or collaborator to pick one.</td><td>Show the figures that fit, and say why the others were ruled out, so students don't have to make every option.</td></tr>
+      <tr><td>A participant knew the finding she wanted to show but not how to show it. Our expert's first question was "what are you comparing?"</td><td>The student states a finding, not a chart type.</td></tr>
+      <tr><td>Participants wanted explanations: of what Excel's features do, of which analysis fits a graph, and short descriptions on figures.</td><td>Explain why each figure fits (design goal 2).</td></tr>
+    </table></div>
+    <p style="margin-top:14px;font-size:15px;color:var(--muted)">Limitations: we mostly recruited people we knew and saw finished figures rather than watching one being made. We later added an expert interview and recorded cognitive walkthroughs with the working system.</p>
+  </div>
+</section>
+
+<!-- sketches -->
+<section id="sketches">
+  <div class="wrap">
+    <div class="kicker">Sketches and storyboards</div>
+    <h2>What we drew along the way</h2>
+    <p class="lede">These are the paper artifacts from crit day and from prototyping. Participant names are blurred.</p>
+
+    <h3>Storyboard: the problem as students live it</h3>
+    <div class="grid2">
+      <figure><a href="assets/storyboard.jpg"><img src="assets/storyboard.jpg" alt="Six hand-drawn storyboard panels of a student trying to choose a figure for a lab dashboard"></a></figure>
+      <div>
+        <ol class="scenes" style="grid-template-columns:1fr">
+          <li>Her PI asks her to make a dashboard of the lab's findings.</li>
+          <li>She searches online for good figures and gets many different answers.</li>
+          <li>Time passes as she makes every figure she can think of.</li>
+          <li>Pie, bar, or line? "What do I choose??"</li>
+          <li>She emails a mentor: "Which figure?" The answer: "Pick C!"</li>
+          <li>The dashboard is done, and she presents it in lab.</li>
+        </ol>
+        <p style="margin-top:16px">PLOTWISE is aimed at panels 2 to 5: guessing, making every figure to compare, and waiting for a mentor to choose.</p>
+      </div>
+    </div>
+
+    <h3>Crit day boards</h3>
+    <div class="grid2">
+      <figure><a href="assets/crit_methods.jpg"><img src="assets/crit_methods.jpg" alt="Handwritten crit cards: participants, method, why, limits and next steps, and two quotes"></a><figcaption>Participants, methods, why we chose them, limits, and two quotes.</figcaption></figure>
+      <figure><a href="assets/crit_cards.jpg"><img src="assets/crit_cards.jpg" alt="Handwritten crit cards: two observations, two quotes, our problem statement at the time, and a persona sketch"></a><figcaption>Observations and quotes, our problem statement at the time, and our persona: a student researcher who wants to show findings but struggles with chart choices and confusing tools.</figcaption></figure>
+    </div>
+
+    <h3>Paper prototype of the results screen</h3>
+    <p>We made the chart and the explanation separate pieces of paper, so the explanation could be moved above, below, or beside the chart while the content stays the same. Paper let us test what someone notices first and where they look for the reasoning, but it can't show scrolling or opening more details.</p>
+    <div class="grid3">
+      <figure><a href="assets/paper_1.jpg"><img src="assets/paper_1.jpg" alt="Paper prototype: GPA by major chart with explanation card below"></a><figcaption>Explanation below the figure.</figcaption></figure>
+      <figure><a href="assets/paper_2.jpg"><img src="assets/paper_2.jpg" alt="Paper prototype: explanation card above the GPA chart"></a><figcaption>Explanation above the figure.</figcaption></figure>
+      <figure><a href="assets/paper_3.jpg"><img src="assets/paper_3.jpg" alt="Paper prototype: explanation card beside the GPA chart"></a><figcaption>Explanation beside the figure.</figcaption></figure>
+    </div>
+    <p style="margin-top:14px"><a href="https://drive.google.com/file/d/1xhzDcupYAy7wkuJPm7X6x9JPqijvGv8z/view">Watch the paper prototype walkthrough</a></p>
+  </div>
+</section>
+
+<!-- parallel prototypes -->
+<section id="prototypes" class="alt">
+  <div class="wrap">
+    <div class="kicker">Parallel prototypes</div>
+    <h2>Where should the explanation go?</h2>
+    <p class="lede">In our walkthroughs, one participant kept asking why PLOTWISE couldn't reach a conclusion, and another wasn't sure the figure fit her goal until she read the explanation. That made us want to explore where the explanation should appear so users can find it. We built three layouts of the same results screen, with the same chart, verdict, and explanation, and changed only where they sit. This tested our assumption that users will find and read the explanation on their own.</p>
+
+    <div class="grid3">
+      <div class="proto">
+        <span class="badge">Version 1</span>
+        <figure><a href="assets/proto_figure_first.png"><img src="assets/proto_figure_first.png" alt="Figure first layout"></a></figure>
+        <h4>Figure first</h4>
+        <p>Chart on top, explanation below. Do users read the chart, then find the reasoning?</p>
+      </div>
+      <div class="proto">
+        <span class="badge">Version 2</span>
+        <figure><a href="assets/proto_explanation_first.png"><img src="assets/proto_explanation_first.png" alt="Explanation first layout"></a></figure>
+        <h4>Explanation first</h4>
+        <p>Verdict and reasoning on top. Does reading the result first tell users what to look for?</p>
+      </div>
+      <div class="proto chosen">
+        <span class="badge">Version 3 &middot; chosen</span>
+        <figure><a href="assets/proto_side_by_side.png"><img src="assets/proto_side_by_side.png" alt="Side by side layout"></a></figure>
+        <h4>Side by side</h4>
+        <p>Chart on the left, explanation on the right. Can users connect the two more easily?</p>
+      </div>
+    </div>
+
+    <h3>What two participants said</h3>
+    <div class="grid2">
+      <div class="card"><h4>Participant A</h4><p>Preferred figure first or side by side. She said it felt out of order to read what the data showed before seeing the figure. In the side by side version she wanted the graph on the <strong>left</strong> so she could start there.</p></div>
+      <div class="card"><h4>Participant B</h4><p>Preferred side by side. She could read part of the explanation and quickly look back at the graph, which helped her connect what she read to what she saw.</p></div>
+    </div>
+
+    <h3>What we chose, and why</h3>
+    <p>We built Version 3 into PLOTWISE (<a href="https://github.com/ucla-cs188-fall26/ai-fashion-users/commit/70dbf5279a14f6cda75ffef5d0d2253b2c45196f">commit 70dbf52</a>): the figure on the left, the verdict and explanation on the right. Comparing three versions taught us something building one would not have: <strong>where people start</strong> and <strong>how they move through the results</strong> are different questions. Figure first answered the first one. Side by side kept that starting point and also let people look back and forth while reading. If we had built only figure first, we would have missed why keeping both visible mattered.</p>
+  </div>
+</section>
+
+<!-- design goals -->
+<section id="goals">
+  <div class="wrap">
+    <div class="kicker">Design goals</div>
+    <h2>What we aimed for, and how close we got</h2>
+    <p class="lede">Here is the final system on our demo scenario: a student thinks English majors have a higher average GPA than chemistry majors.</p>
+
+    <div class="grid2" style="margin-bottom:30px">
+      <figure><a href="assets/app_input.jpg"><img src="assets/app_input.jpg" alt="PLOTWISE input steps: pick columns major and gpa, state the finding english has a higher average gpa than chemistry, choose how the data was collected"></a><figcaption>The student picks columns, states the finding, and says how the data was collected.</figcaption></figure>
+      <figure><a href="assets/app_result.jpg"><img src="assets/app_result.jpg" alt="PLOTWISE result: a dot plot of every GPA with averages and 95% intervals, beside a verdict that the data supports the finding and an explanation of why the figure fits"></a><figcaption>The result: every data point with averages and 95% intervals, beside the verdict, the check, and why this figure fits. A caption and PNG download follow.</figcaption></figure>
+    </div>
+
+    <div class="goal">
+      <div class="goal-head"><h4>Goal 1: Help students choose a figure that fits their data and what they want to show</h4><p>Why: students may know their finding but still struggle to pick a chart ("I wasn't sure which one would be the most appropriate").</p></div>
+      <div>
+        <div class="label ok">How the final system reflects it</div>
+        <ul>
+          <li>The student states a finding, not a chart type.</li>
+          <li>Rules rule out figures that would mislead and rank the rest. The student sees the recommended figure plus suitable alternatives, and "why some other charts do not fit."</li>
+          <li>It reads messy lab spreadsheets (title rows, notes, several runs per sheet) and lists every change it made.</li>
+        </ul>
+      </div>
+      <div class="yes">
+        <div class="label gap">Where it falls short</div>
+        <ul>
+          <li>The student can only state a finding when comparing two groups. For trends and relationships, PLOTWISE suggests figures but doesn't let the student state a claim to check.</li>
+          <li>Students still have to know which columns hold their finding. In walkthroughs, both participants hesitated at this step.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="goal">
+      <div class="goal-head"><h4>Goal 2: Give simple explanations of why a figure is appropriate</h4><p>Why: students wanted to understand their tools, not just use them ("I don't know what the different features are supposed to do"), so they can choose better next time.</p></div>
+      <div>
+        <div class="label ok">How the final system reflects it</div>
+        <ul>
+          <li>"What the data shows" sits right beside the figure, in plain language, with the actual numbers.</li>
+          <li>"Why it fits your finding" explains each design choice. Every rule cites a paper or our expert interview, or is labeled as a team rule of thumb.</li>
+          <li>The figure's title states what the data actually shows, and a ready-to-use caption is included.</li>
+        </ul>
+      </div>
+      <div class="yes">
+        <div class="label gap">Where it falls short</div>
+        <ul>
+          <li>Our walkthroughs traced most of the confusion to explanations in small text or behind collapsed sections, such as "How we checked this."</li>
+          <li>One participant didn't understand why PLOTWISE couldn't reach a clear conclusion. The confidence interval explanation needs to be clearer and easier to find.</li>
+        </ul>
+      </div>
+    </div>
+    <p>We also made a third commitment in our <a href="https://github.com/ucla-cs188-fall26/ai-fashion-users/blob/main/docs/design_decisions.md">design decisions log</a>: <strong>check the finding against the data before drawing it</strong>, using the method that matches how the data was collected. The verdict can be "supported", "can't tell", or "the opposite".</p>
+  </div>
+</section>
+
+<!-- demo -->
+<section id="demo" class="alt">
+  <div class="wrap">
+    <div class="kicker">Demo</div>
+    <h2>See it work</h2>
+    <p class="lede">Core scenario: "Does my data support my claim?" A student checks whether English majors have a higher average GPA than chemistry majors, and gets a verdict, a figure, and a caption.</p>
+    <div class="video"><iframe src="https://drive.google.com/file/d/1kFdX3qNoVViE0MFmg-AAF58OIOAg9Nrr/preview" allow="autoplay; fullscreen" allowfullscreen title="PLOTWISE demo: does my data support my claim?"></iframe></div>
+    <p style="margin-top:12px;font-size:15px"><a href="https://drive.google.com/file/d/1kFdX3qNoVViE0MFmg-AAF58OIOAg9Nrr/view">Open the video in a new tab</a></p>
+
+    <h3>Second scenario: "What's in my data?"</h3>
+    <p>A student inherits a messy lab workbook with no hypothesis yet. PLOTWISE finds each table, tidies it, flags impossible values, and suggests figures for change over time or a relationship, with a fitted line where it helps.</p>
+    <p><a href="https://drive.google.com/file/d/1GLcSdpv8j4BlGdf8o_UyFCJIEMFWwd3-/view">Watch the messy workbook scenario</a></p>
+  </div>
+</section>
+
+<!-- usability -->
+<section id="testing">
+  <div class="wrap">
+    <div class="kicker">Usability testing</div>
+    <h2>What our walkthroughs found</h2>
+    <p class="lede">We ran two recorded cognitive walkthroughs of our working system with potential users who had different levels of statistics background. Many of the problems came from explanations in small text or hidden behind tabs.</p>
+
+    <div class="tablewrap"><table>
+      <tr><th style="width:12%">Test</th><th style="width:42%">Where they hesitated or got stuck</th><th>What we changed or plan to change</th></tr>
+      <tr><td>1</td><td>At the data preview, asked "is this a sample of the dataset or all of it?"</td><td><span class="pill done">Done</span> An explanation above the preview says it is a sample and gives the full size of the dataset.</td></tr>
+      <tr><td>1</td><td>Hesitated when asked which columns held his finding, and tried several combinations.</td><td><span class="pill next">Planned</span> A plain-language explanation of the dataset, so even someone unfamiliar with it can see which columns might be relevant.</td></tr>
+      <tr><td>1</td><td>When PLOTWISE said it couldn't reach a clear conclusion, asked "How come?" repeatedly, and said an explanation of why would help.</td><td><span class="pill next">Planned</span> Make the confidence interval explanation clearer and easier to find.</td></tr>
+      <tr><td>2</td><td>Hesitated when asked for her goal: "is that right?"</td><td><span class="pill next">Planned</span> The same plain-language dataset explanation.</td></tr>
+      <tr><td>2</td><td>Hesitated when picking columns, probably because the dataset was unfamiliar.</td><td><span class="pill next">Planned</span> The same plain-language dataset explanation.</td></tr>
+      <tr><td>2</td><td>Wasn't sure the figure worked for her goal until she read the explanations.</td><td><span class="pill done">Done</span> This led to our parallel prototypes and the side by side layout. <span class="pill next">Planned</span> Possibly a feedback box when the figure doesn't fit the goal.</td></tr>
+    </table></div>
+
+    <h3>What we would change next</h3>
+    <div class="grid2">
+      <div class="card"><h4>Make explanations easy to find</h4><p>Move explanations out of small text and collapsed sections, starting with the confidence interval explanation.</p></div>
+      <div class="card"><h4>Explain the dataset in plain words</h4><p>Describe the uploaded data so students can see which columns might answer their question.</p></div>
+      <div class="card"><h4>Let users say a figure doesn't fit</h4><p>A feedback box for when the suggested figure doesn't match what the student was trying to show.</p></div>
+      <div class="card"><h4>Test our riskiest assumption</h4><p>Run the test we planned during user research: compare the time and effort of making a figure with PLOTWISE versus each student's usual tool.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- design space -->
+<section id="space" class="alt">
+  <div class="wrap">
+    <div class="kicker">Design space</div>
+    <h2>Where PLOTWISE sits among other tools</h2>
+    <p class="lede">Most figure tools we compared start from data columns or a chart type, and none of them is built to check a student's finding against the data before drawing it. PLOTWISE starts from the finding and checks it first.</p>
+    <figure><a href="assets/design_space.png"><img src="assets/design_space.png" alt="Design space map. Horizontal axis: what the student starts from (a chart type, data columns, or the finding). Vertical axis: how much the tool justifies its figure. PLOTWISE sits alone in the top right, finding first and checked against the data; Tea is nearby but picks statistical tests, not figures."></a></figure>
+    <p style="margin-top:14px"><a href="https://github.com/ucla-cs188-fall26/ai-fashion-users/blob/main/docs/design_space.md">Read the full design space analysis</a></p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div><strong>PLOTWISE</strong> by Team MAD Scientists: Mawaddah Ali, Anusha Singhai, Dravya Jain<br>CS 188 HCI, UCLA, Fall 2026</div>
+    <div>
+      <a href="https://github.com/ucla-cs188-fall26/ai-fashion-users">GitHub</a> &middot;
+      <a href="https://github.com/ucla-cs188-fall26/ai-fashion-users/blob/main/docs/design_decisions.md">Design decisions log</a> &middot;
+      <a href="https://github.com/ucla-cs188-fall26/ai-fashion-users/blob/main/docs/evaluation.md">Evaluation</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

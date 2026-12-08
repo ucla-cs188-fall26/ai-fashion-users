@@ -10,7 +10,7 @@ Figure choice is treated as a constraint satisfaction problem (an idea borrowed 
 
 **Team:** Anusha Singhai, Dravya Jain, Mawaddah Ali
 **Website:** https://ucla-cs188-fall26.github.io/ai-fashion-users/
-**Video:** _add link here_
+**Video:** https://drive.google.com/file/d/1jBOC5gb07rmC88rk2P8D4YPjwlQZyMpM/view?usp=sharing
 **Python:** 3.12 or newer (numpy and scipy need it; tested on 3.13 and 3.14)
 
 ## setup
